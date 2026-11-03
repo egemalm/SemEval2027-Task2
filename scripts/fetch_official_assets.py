@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -68,12 +70,45 @@ def main() -> None:
     paths = list(TRACK1_FILES)
     if args.include_scorer:
         paths.extend(SCORER_FILES)
+    roots = [args.data_dir] + ([args.scorer_dir] if args.include_scorer else [])
+    manifests = {}
+    for root in roots:
+        manifest_path = root / "provenance.json"
+        previous = json.loads(manifest_path.read_text()) if manifest_path.is_file() else {}
+        if previous and previous.get("revision") != args.revision and not args.force:
+            raise RuntimeError("Revision changed; use --force to replace cached official assets.")
+        manifests[root] = previous
+    verified = {root: {} for root in roots}
     for source_path in paths:
         is_scorer = source_path.startswith("evaluation_functions/")
         target_root = args.scorer_dir if is_scorer else args.data_dir
         relative = source_path if is_scorer else source_path.removeprefix("final_data/")
         url = f"{RAW_BASE}/{args.revision}/{source_path}"
-        download(url, target_root / relative, force=args.force)
+        destination = target_root / relative
+        previous_hash = manifests[target_root].get("files", {}).get(relative)
+        if destination.exists() and previous_hash and not args.force:
+            actual = hashlib.sha256(destination.read_bytes()).hexdigest()
+            if actual != previous_hash:
+                raise RuntimeError(
+                    f"Cached asset was modified: {destination}; use --force to restore."
+                )
+        # Unattributed files must be fetched again before claiming a pinned origin.
+        download(url, destination, force=args.force or previous_hash is None)
+        verified[target_root][relative] = hashlib.sha256(destination.read_bytes()).hexdigest()
+    for root in roots:
+        (root / "provenance.json").write_text(
+            json.dumps(
+                {
+                    "repository": OFFICIAL_REPOSITORY,
+                    "revision": args.revision,
+                    "files": verified[root],
+                },
+                indent=2,
+                sort_keys=True,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
     print(f"Official source: {OFFICIAL_REPOSITORY} @ {args.revision}")
 
 
