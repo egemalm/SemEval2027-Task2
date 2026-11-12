@@ -1,55 +1,37 @@
-# Working on DiCo-NLI English
+# DiCo-NLI development rules
 
-This is the existing SemEval 2027 Task 2 Track 1 pipeline. Inspect README.md,
-Makefile, pyproject.toml, the relevant source and tests before editing. Preserve
-working command-line behavior and the project structure. Prefer small,
-testable changes; avoid major rewrites, unnecessary abstractions, new tracking
-services, custom losses or ensembles unless requested.
+This is the existing SemEval 2027 Task 2 English (Track 1) project. Read README.md,
+Makefile, pyproject.toml, relevant src/dico_nli modules, and their tests before
+editing. Inspect git status, branch, remotes, and recent commits; preserve user
+changes and working command-line behavior. Prefer small, testable changes over
+rewrites, duplicate pipelines, unnecessary abstractions, or new tracking services.
 
-## Competition correctness
-
-- Train only on the released training split. Development labels are for
-  evaluation and explicitly documented checkpoint/hyperparameter selection.
-  Never use hidden evaluation labels, including for decoding or model selection.
-- Keep source-pair IDs disjoint across train/dev. Reversed directions and language
-  variants of a source belong to the same split. Report text overlap separately;
-  do not silently filter or move organizer rows to improve a score.
-- Prediction must work on unlabeled CSVs, without references or reverse_pair_id.
-  Missing/incomplete pair_id groups fall back to independent predictions.
-- Preserve IDs as strings, row counts, input order and submission columns
-  `instance_id,label`. Check checkpoint label order before interpreting logits.
-- EQUIVALENCE is self-reversing; FORWARD_ENTAILMENT and BACKWARD_ENTAILMENT swap.
-  NEGATIVE_OTHER has no official reversal. Negative gold items are excluded
-  from consistency metrics, but included in Weighted F1. Negative predictions
-  on gold reversible pairs do not earn consistency credit.
-- The pinned organizer evaluator is authoritative. Never silently modify it.
-  Test local metrics against it; document any upstream revision change.
-  `mean3` is a local checkpoint-selection heuristic, not an official fourth metric.
-
-## Experiments and evidence
-
-- Never fabricate scores or claim training/tests ran without evidence. Perfect
-  gold-copy fixtures and tiny random-model smoke tests are software validation,
-  not model performance or competition baselines.
-- Save each actual run under a fresh directory in results/experiments/ (or an
-  explicitly supplied new output directory). Never overwrite completed runs.
-  Preserve config, seed, resolved model revision, dataset/scorer hashes and origin,
-  code snapshot/Git SHA, environment/device, logs, checkpoint, dev predictions
-  and official scores. Mark failures as failures, retain their logs.
-- Compare changes with previous baselines on the same development set and scorer.
-  The first comparison uses independent and joint decoding of identical logits
-  from one selected checkpoint. Do not claim either is better without real results.
-- Document assumptions, external model/data resources and selection criteria.
-  Do not start expensive training unless the user requests it.
-
-## Validation and repository hygiene
-
-- Run `make test` and `make lint` before reporting completion. For changes to
-  metrics/training, run `make fetch-data` then `make test-official` as well.
-  Tests must run on CPU without downloading models. Official integration tests
-  may use separately fetched small public CSVs/scorer assets; CI requires them.
-- Keep data/raw/, .cache/, results/, models/, weights, credentials and virtual
-  environments out of Git. Inspect `git status` and the diff after edits.
-- Report confirmed bugs separately from risks or unverified hardware behavior.
-  State exactly which checks ran and what remains unverified.
-- Never push or publish changes without explicit user permission.
+- Train on the official training split only. Development labels may be used for
+  reported evaluation and explicitly documented checkpoint/hyperparameter selection.
+  Reject overlap in instance_id or pair_id, including reversed source pairs.
+  Report duplicate phrase texts separately; do not silently change official splits.
+- Never use hidden test labels. Prediction must work without labels or reference
+  files; do not feed reverse_pair_id or gold labels into decoding/model features.
+- The organizer's evaluator is authoritative. Never silently modify it or replace
+  official metrics. NEGATIVE_OTHER affects Weighted F1 but is excluded from
+  SoftCons/HardCons gold-pair denominators; negative predictions on reversible gold
+  pairs do not count as soft-consistent.
+- Preserve all submission IDs, row counts, and the exact instance_id,label format.
+- Never fabricate scores, experiments, hardware checks, or publication reports. Identify
+  synthetic smoke tests explicitly; perfect-gold scoring is only a scorer check.
+- Save actual runs in unique results/experiments subdirectories, including exact
+  config, model revision, seed, input hashes/provenance, Git state, source snapshot,
+  software, hardware, logs, checkpoints, predictions, and official metrics. Never
+  overwrite completed runs. Use the comparison command before claiming improvement.
+- Compare independent and joint decoding on the same checkpoint. Document any
+  change in selection rules, external data/models, and reproducibility assumptions.
+- Run relevant tests and lint before reporting completion. Tests must run on CPU
+  without downloading models; use tiny locally initialized checkpoints. Do not run
+  serious GPU experiments unless requested. Report checks that could not run.
+- Keep downloaded data/scorers, weights, environments, credentials, and results
+  untracked. Review git diff and git status before any commit.
+  The user explicitly authorized the small handoff evidence snapshots under
+  docs/experiments/ and reports under docs/analysis/ to be tracked. Preserve these;
+  generated analyses still go under ignored results/, and checkpoints stay external.
+- Never push or publish changes without explicit user permission. Prior pushes in
+  this conversation do not authorize future publication.

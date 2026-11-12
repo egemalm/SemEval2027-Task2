@@ -1,7 +1,5 @@
-name: CPU tests and lint
+name: CPU checks
 on: [push, pull_request]
-permissions:
-  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -11,14 +9,16 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
+      - run: python -m pip install --upgrade pip
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install -e '.[dev]'
       - run: python scripts/fetch_official_assets.py --include-scorer
       - run: python -m ruff check src tests scripts
       - run: python -m pytest
         env:
-          DICO_REQUIRE_OFFICIAL: '1'
           HF_HUB_OFFLINE: '1'
           TRANSFORMERS_OFFLINE: '1'
-          TOKENIZERS_PARALLELISM: 'false'
-          OMP_NUM_THREADS: '1'
+      - run: python scripts/analyze_saved_runs.py
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'

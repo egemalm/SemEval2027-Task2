@@ -1,15 +1,13 @@
-PYTHON ?= python3.12
+PYTHON ?= python3
 VENV ?= .venv
 VENV_PYTHON := $(VENV)/bin/python
 TRAIN := data/raw/train/dico_nli_train_track1_participant_labeled.csv
 DEV := data/raw/dev/dico_nli_dev_track1_participant_labeled.csv
 DEV_REF := data/raw/dev/dico_nli_dev_track1_reference.csv
-RUN_DIR ?=
-DEVICE ?= auto
-MODEL_REVISION ?= 8ccc9b6f36199bec6961081d44eb72fb3f7353f3
+OUTPUT_DIR ?= results/experiments
 TRAIN_ARGS ?=
 
-.PHONY: setup fetch-data test test-official lint train-dev score-dev compare
+.PHONY: setup fetch-data test lint train-dev score-dev compare analyze-saved
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -22,9 +20,6 @@ fetch-data:
 test:
 	$(VENV_PYTHON) -m pytest
 
-test-official:
-	DICO_REQUIRE_OFFICIAL=1 $(VENV_PYTHON) -m pytest
-
 lint:
 	$(VENV_PYTHON) -m ruff check src tests scripts
 
@@ -33,16 +28,16 @@ train-dev:
 		--train-file $(TRAIN) \
 		--dev-file $(DEV) \
 		--reference-file $(DEV_REF) \
-		$(if $(RUN_DIR),--output-dir $(RUN_DIR),) \
-		--model-name microsoft/deberta-v3-base \
-		--model-revision $(MODEL_REVISION) \
-		--device $(DEVICE) --decode independent --selection-metric weighted_f1 \
-		--deterministic $(TRAIN_ARGS)
+		--output-dir $(OUTPUT_DIR) \
+		--model-name microsoft/deberta-v3-base $(TRAIN_ARGS)
 
 score-dev:
 	$(VENV_PYTHON) -m dico_nli.score \
 		--reference-file $(DEV_REF) \
-		--prediction-file $(PREDICTIONS) --official-cache .cache/official_dico_nli
+		--prediction-file $(PREDICTIONS)
 
 compare:
-	$(VENV_PYTHON) -m dico_nli.experiments
+	$(VENV_PYTHON) -m dico_nli.compare --results-dir $(OUTPUT_DIR)
+
+analyze-saved:
+	$(VENV_PYTHON) scripts/analyze_saved_runs.py

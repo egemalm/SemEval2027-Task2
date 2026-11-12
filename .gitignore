@@ -21,15 +21,8 @@ data/raw/*
 .env
 .env.*
 !.env.example
-.DS_Store
 .cache/
-.venv*/
-venv/
-env/
 *.safetensors
 *.pt
 *.pth
-pytorch_model*.bin
-*.ckpt
-.aws/
-credentials*.json
+.DS_Store

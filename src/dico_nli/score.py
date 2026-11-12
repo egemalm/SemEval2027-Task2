@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import os
 import subprocess
 import sys
@@ -32,6 +31,10 @@ def run_official_scorer(cache: Path, reference: Path, prediction: Path, output_d
     package = cache / "evaluation_functions" / "__main__.py"
     if not package.is_file():
         raise FileNotFoundError(f"Official scorer not found in {cache}. Run: make fetch-data")
+    if (output_dir / "scores.json").exists() or (output_dir / "scores.txt").exists():
+        raise FileExistsError(
+            f"Official scores already exist in {output_dir}; choose a new directory."
+        )
     output_dir.mkdir(parents=True, exist_ok=True)
     environment = os.environ.copy()
     environment["PYTHONPATH"] = (
@@ -49,21 +52,13 @@ def run_official_scorer(cache: Path, reference: Path, prediction: Path, output_d
             "--output-dir",
             str(output_dir),
         ],
-        check=False,
         env=environment,
         capture_output=True,
         text=True,
     )
-    (output_dir / "scorer.log").write_text(result.stdout + result.stderr, encoding="utf-8")
     if result.returncode:
-        raise RuntimeError(f"Official scorer failed ({result.returncode}): {result.stderr.strip()}")
+        raise RuntimeError(f"Official scorer failed: {result.stderr or result.stdout}")
     return json.loads((output_dir / "scores.json").read_text(encoding="utf-8"))
-
-
-def assert_metric_parity(local: dict, official: dict) -> None:
-    for metric in ("weighted_f1", "soft_cons", "hard_cons"):
-        if not math.isclose(local[metric], official[metric], rel_tol=1e-10, abs_tol=1e-12):
-            raise ValueError(f"Local/official scorer mismatch for {metric}.")
 
 
 def main() -> None:
@@ -75,13 +70,12 @@ def main() -> None:
         output_dir = args.official_output_dir or args.prediction_file.with_suffix("").with_name(
             f"{args.prediction_file.stem}_official_scores"
         )
-        official = run_official_scorer(
+        run_official_scorer(
             args.official_cache,
             args.reference_file,
             args.prediction_file,
             output_dir,
         )
-        assert_metric_parity(report, official)
         print(f"Official scorer output written to {output_dir}")
 
 

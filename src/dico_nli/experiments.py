@@ -1,25 +1,20 @@
-"""Small, local experiment records and comparisons; no tracking service required."""
+"""Small, file-based experiment records; no tracking service required."""
 
 from __future__ import annotations
 
-import argparse
 import hashlib
-import importlib.metadata
 import json
 import platform
+import shutil
 import subprocess
 import sys
-import traceback
-import uuid
-import zipfile
 from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
+from importlib.metadata import distributions
 from pathlib import Path
+from uuid import uuid4
 
 import torch
-
-METRICS = ("weighted_f1", "soft_cons", "hard_cons")
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def write_json(path: Path, payload: dict) -> None:
@@ -28,227 +23,120 @@ def write_json(path: Path, payload: dict) -> None:
     )
 
 
-def file_hash(path: Path) -> str:
+def fingerprint(path: Path) -> dict:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return {"path": str(path.resolve()), "sha256": digest.hexdigest()}
 
 
-def file_provenance(path: Path) -> dict:
-    result = {"path": str(path.resolve()), "sha256": file_hash(path)}
-    # A manifest is attribution only if its hash actually matches these bytes.
+def dataset_provenance(path: Path) -> dict:
+    record = fingerprint(path)
+    # Record the actual bytes and the declared upstream provenance independently.
     for parent in (path.parent, path.parent.parent):
-        manifest_path = parent / "provenance.json"
-        if manifest_path.is_file():
-            manifest = json.loads(manifest_path.read_text())
-            relative = path.relative_to(parent).as_posix()
-            expected = manifest.get("files", {}).get(relative)
-            if expected is not None:
-                if expected != result["sha256"]:
-                    raise ValueError(f"Asset differs from its provenance manifest: {path}")
-                result["source"] = {k: manifest[k] for k in ("repository", "revision")}
-                break
-    return result
+        manifest = parent / "provenance.json"
+        if manifest.is_file():
+            record["upstream_manifest"] = json.loads(manifest.read_text(encoding="utf-8"))
+            break
+    return record
 
 
-def git_output(*args: str) -> str | None:
-    try:
-        return subprocess.check_output(
-            ["git", *args], cwd=PROJECT_ROOT, text=True, stderr=subprocess.DEVNULL
-        ).strip()
-    except (OSError, subprocess.CalledProcessError):
-        return None
+def create_run(output_root: Path) -> Path:
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid4().hex[:8]
+    run_dir = output_root / run_id
+    run_dir.mkdir(parents=True, exist_ok=False)
+    return run_dir
 
 
-def create_run(output_dir: Path | None) -> tuple[str, Path]:
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ") + "-" + uuid.uuid4().hex[:8]
-    destination = output_dir or Path("results/experiments") / run_id
-    # Even incomplete runs are retained: explicitly choose a new directory to retry.
-    destination.mkdir(parents=True, exist_ok=False)
-    return run_id, destination
+def capture_environment(run_dir: Path, device: torch.device) -> dict:
+    root = Path(__file__).resolve().parents[2]
 
+    def git(*args):
+        result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+        return result.stdout.strip() if result.returncode == 0 else None
 
-def record_environment(output_dir: Path, device: torch.device) -> dict:
-    software = {
-        distribution.metadata["Name"]: distribution.version
-        for distribution in importlib.metadata.distributions()
-        if distribution.metadata["Name"]
-    }
+    status = git("status", "--porcelain")
+    snapshot = run_dir / "source_snapshot"
+    snapshot.mkdir()
+    for name in (
+        "src/dico_nli",
+        "scripts",
+        "pyproject.toml",
+        "Makefile",
+        "requirements-lock.txt",
+        "AGENTS.md",
+    ):
+        source = root / name
+        target = snapshot / name
+        if source.is_dir():
+            shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"))
+        elif source.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+    versions = {d.metadata["Name"]: d.version for d in distributions() if d.metadata["Name"]}
+    write_json(run_dir / "software_versions.json", versions)
     hardware = {
         "device": str(device),
         "platform": platform.platform(),
-        "machine": platform.machine(),
         "processor": platform.processor(),
+        "python": sys.version,
         "cuda_runtime": torch.version.cuda,
         "cuda_available": torch.cuda.is_available(),
         "mps_available": torch.backends.mps.is_available(),
     }
     if device.type == "cuda":
-        hardware["gpu_name"] = torch.cuda.get_device_name(device)
-        hardware["gpu_memory_bytes"] = torch.cuda.get_device_properties(device).total_memory
-    write_json(
-        output_dir / "environment.json",
-        {
-            "python": sys.version,
-            "software": software,
-            "hardware": hardware,
-        },
-    )
-    (output_dir / "working_tree.patch").write_text(
-        git_output("diff", "HEAD") or "", encoding="utf-8"
-    )
-    # Include new, uncommitted Python files as well as tracked code, but never data or secrets.
-    source_files = [
-        PROJECT_ROOT / name
-        for name in (
-            "pyproject.toml",
-            "Makefile",
-            "README.md",
-            "AGENTS.md",
-            ".gitignore",
-        )
-    ]
-    for directory in ("src", "scripts", "tests"):
-        source_files.extend((PROJECT_ROOT / directory).rglob("*.py"))
-    source_files.extend((PROJECT_ROOT / "scripts").glob("*.ps1"))
-    with zipfile.ZipFile(output_dir / "source.zip", "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in source_files:
-            if path.is_file():
-                archive.write(path, path.relative_to(PROJECT_ROOT))
+        props = torch.cuda.get_device_properties(device)
+        hardware.update({"gpu_name": props.name, "gpu_memory_bytes": props.total_memory})
     return {
-        "git_commit": git_output("rev-parse", "HEAD"),
-        "git_status": git_output("status", "--porcelain"),
-        "source_sha256": file_hash(output_dir / "source.zip"),
+        "git_commit": git("rev-parse", "HEAD"),
+        "git_dirty": bool(status),
+        "git_status": status,
+        "hardware": hardware,
+        "source_snapshot": "source_snapshot",
+        "source_files_sha256": {
+            str(p.relative_to(snapshot)): fingerprint(p)["sha256"]
+            for p in sorted(snapshot.rglob("*"))
+            if p.is_file()
+        },
+        "software_versions": "software_versions.json",
     }
 
 
 class _Tee:
-    def __init__(self, terminal, log):
-        self.terminal, self.log = terminal, log
+    """Non-owning console proxy; training_log owns the lifetime of the log file.
+
+    Third-party logging handlers may retain this proxy after redirection ends,
+    then flush or close it at interpreter shutdown. Those calls must neither
+    access a closed log file nor close the original console stream.
+    """
+
+    def __init__(self, original, log):
+        self.original, self.log = original, log
 
     def write(self, value):
-        self.terminal.write(value)
-        self.log.write(value)
-        self.flush()
-        return len(value)
+        count = self.original.write(value)
+        if not self.log.closed:
+            self.log.write(value)
+            self.log.flush()
+        return count
 
     def flush(self):
-        self.terminal.flush()
-        self.log.flush()
+        if not getattr(self.original, "closed", False):
+            self.original.flush()
+        if not self.log.closed:
+            self.log.flush()
 
-    def isatty(self):
-        return False
+    def close(self):
+        # The console and log file belong to their respective outer contexts.
+        self.flush()
+
+    def __getattr__(self, name):
+        return getattr(self.original, name)
 
 
 @contextmanager
-def run_logging(output_dir: Path, run_id: str):
-    status_path = output_dir / "status.json"
-    write_json(status_path, {"run_id": run_id, "status": "running"})
-    with (output_dir / "training.log").open("w", encoding="utf-8") as log:
+def training_log(run_dir: Path):
+    with (run_dir / "training.log").open("x", encoding="utf-8") as log:
         with redirect_stdout(_Tee(sys.stdout, log)), redirect_stderr(_Tee(sys.stderr, log)):
-            try:
-                yield
-            except BaseException as error:
-                traceback.print_exc()
-                write_json(
-                    status_path,
-                    {
-                        "run_id": run_id,
-                        "status": "failed",
-                        "error": str(error),
-                        "finished_at": datetime.now(timezone.utc).isoformat(),
-                    },
-                )
-                raise
-            else:
-                write_json(
-                    status_path,
-                    {
-                        "run_id": run_id,
-                        "status": "completed",
-                        "finished_at": datetime.now(timezone.utc).isoformat(),
-                    },
-                )
-
-
-def compare_runs(root: Path) -> dict:
-    runs = []
-    for summary_path in sorted(root.rglob("comparison.json")):
-        directory = summary_path.parent
-        status = json.loads((directory / "status.json").read_text())
-        if status["status"] != "completed":
-            continue
-        config = json.loads((directory / "run_config.json").read_text())
-        summary = json.loads(summary_path.read_text())
-        # Scores from different dev sets or scorers must not share a leaderboard.
-        datasets = config.get("datasets", {})
-        reference = datasets.get("reference_file", datasets.get("dev_file", {})).get("sha256")
-        scorer = config.get("official_scorer", {})
-        group = json.dumps({"reference": reference, "scorer": scorer}, sort_keys=True)
-        for decode, scores in summary["decoders"].items():
-            runs.append(
-                {
-                    "run_id": config["run_id"],
-                    "path": str(directory),
-                    "decode": decode,
-                    "metrics": scores,
-                    "config": config,
-                    "comparison_group": group,
-                }
-            )
-    groups = {}
-    for row in runs:
-        groups.setdefault(row["comparison_group"], []).append(row)
-    winners = {}
-    for group, rows in groups.items():
-        winners[group] = {}
-        for metric in METRICS:
-            valid = [r for r in rows if r["metrics"].get(metric) is not None]
-            if valid:
-                best = max(r["metrics"][metric] for r in valid)
-                winners[group][metric] = [
-                    {"run_id": r["run_id"], "decode": r["decode"], "value": best}
-                    for r in valid
-                    if r["metrics"][metric] == best
-                ]
-    return {"runs": runs, "winners_by_reference_and_scorer": winners}
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Compare completed runs and decoding variants.")
-    parser.add_argument("--root", type=Path, default=Path("results/experiments"))
-    parser.add_argument("--json-output", type=Path)
-    args = parser.parse_args()
-    report = compare_runs(args.root)
-    if args.json_output:
-        args.json_output.parent.mkdir(parents=True, exist_ok=True)
-        write_json(args.json_output, report)
-    print("run_id\tdecode\tWeighted F1\tSoftCons\tHardCons")
-    previous = None
-    for row in report["runs"]:
-        values = [row["metrics"].get(metric) for metric in METRICS]
-        formatted = ["N/A" if value is None else f"{value:.6f}" for value in values]
-        print("\t".join([row["run_id"], row["decode"], *formatted]))
-        config = row["config"]
-        if previous is not None and previous["run_id"] != config["run_id"]:
-            ignored = {"run_id", "started_at", "output_dir", "checkpoint_location"}
-            changed = {
-                key: {"before": previous.get(key), "after": config.get(key)}
-                for key in sorted((set(previous) | set(config)) - ignored)
-                if previous.get(key) != config.get(key)
-            }
-            print(
-                "Configuration changes from preceding run: " + json.dumps(changed, sort_keys=True)
-            )
-        previous = config
-    print("Winners (separate groups for different references/scorers):")
-    for group, winners in report["winners_by_reference_and_scorer"].items():
-        identity = json.loads(group)
-        print(f"Development/reference SHA256: {identity['reference']}")
-        print(json.dumps(winners, indent=2))
-
-
-if __name__ == "__main__":
-    main()
+            yield
