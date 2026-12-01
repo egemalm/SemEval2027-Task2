@@ -1,14 +1,16 @@
 # Project handoff
 
-## English Track 1 results as of 30 November 2026
+## English Track 1 results
 
 The highest documented public-development F1 is **85.4247%**. The November 30
 contribution averages the raw logits of the balanced and unweighted seed-42
 DeBERTa-v3-base checkpoints, then applies joint decoding. On the same 660 rows
-it gets three more answers right than the best single checkpoint, improves
+it gets three more answers right than the archived unweighted checkpoint, improves
 HardCons by 0.7220 percentage points and ties SoftCons. The contributor's
-report records an official rescore of the downloaded predictions. The separate
-training cell that selects checkpoints by joint F1 has no reported result.
+report records an official rescore of the downloaded predictions. A subsequent joint export scored
+85.2904% F1, 92.7798% SoftCons and 88.4477% HardCons. The team retained the
+ensemble for its higher F1. The export lacks the run metadata needed to identify
+its checkpoint.
 [Ensemble evidence](analysis/JOINT_F1_ENSEMBLE.md) · [Public-dev notebook](../colab_joint_f1.ipynb)
 
 | Public development recipe | Weighted F1 | SoftCons | HardCons | Correct / 660 |
@@ -17,7 +19,8 @@ training cell that selects checkpoints by joint F1 has no reported result.
 | Balanced, joint | 83.8441% | 90.6137% | 85.9206% | 551 |
 | Unweighted, independent | 84.2641% | 88.0866% | 83.7545% | 553 |
 | Unweighted, joint (reported Codabench submission 1076773) | 84.9783% | 90.6137% | 85.9206% | 558 |
-| Equal mean logits, joint | **85.4247%** | **90.6137%** | **86.6426%** | **561** |
+| Equal mean logits, joint | **85.4247%** | 90.6137% | 86.6426% | 561 |
+| Subsequent joint export | 85.2904% | **92.7798%** | **88.4477%** | **562** |
 
 ### What the frozen folds tell us
 
@@ -46,11 +49,10 @@ public-dev leader and the cheaper unweighted checkpoint as the research control.
 
 The baseline made 317 of its 475 errors at the NEGATIVE_OTHER boundary.
 Smoothing lowered precision for that class and lost 1.468 SoftCons points.
-The next capacity test changes to DeBERTa-v3-large on the same three folds.
-The owner reported the Colab run in progress. Its scores are pending. Advance
-to matched seeds 43 and 44 if pooled joint F1 increases, both consistency
-metrics hold or improve and F1 increases on at least two folds.
-[Large-model notebook](../notebooks/track1_large_colab.ipynb) · [Colab guide](COLAB_RESEARCH.md)
+We tried DeBERTa-v3-large on the same folds to target those errors. The suite
+did not finish within the two-hour Colab session. We closed the large-encoder
+trial on compute and operational cost grounds. Its comparative accuracy remains
+unknown. [Detailed trial log](analysis/GROUPED_SEED42_REVIEW.md#deberta-v3-large-trial-closed-at-the-colab-session-limit)
 
 ### Reusing the predictions
 

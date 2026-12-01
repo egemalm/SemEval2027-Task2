@@ -7,13 +7,13 @@ source-pair's two directions.
 
 The equal-logit ensemble leads on English public development data with **85.4247%
 Weighted F1**, **90.6137% SoftCons** and **86.6426% HardCons**. On the frozen
-training folds its F1 gain occurred on one of three folds. The unweighted base
-model remains the control for the DeBERTa-v3-large comparison. The
+training folds its F1 gain occurred on one of three folds. The DeBERTa-v3-large trial exceeded the available
+two-hour Colab session. We closed that trial and retained the base-model recipes. The
 [project handoff](docs/HANDOFF.md) gives both score tables and the evidence behind each decision.
 
 - Use the [Track 1 report briefing](docs/report/README.md) to write the SemEval system paper.
 - Reproduce the public-dev ensemble from saved logits in the [joint F1 notebook](colab_joint_f1.ipynb).
-- Run the matched encoder comparison in the [large-model Colab notebook](notebooks/track1_large_colab.ipynb).
+- Inspect the archived three-fold recipe in the [large-model Colab notebook](notebooks/track1_large_colab.ipynb).
 - Review the [grouped study](docs/analysis/GROUPED_SEED42_REVIEW.md) and [Colab setup](docs/COLAB_RESEARCH.md).
 
 The task has four labels:
@@ -108,11 +108,21 @@ change the machine-wide policy.
 
 ## Try joint Weighted F1 in Colab
 
-Open [the Colab notebook](colab_joint_f1.ipynb) in a GPU runtime. It includes
-the unweighted seed-42 run with joint-F1 checkpoint selection and a separate
-cell that scores the equal average of the two archived development-logit files.
-The latter uses the public development set and needs no checkpoint weights.
-Either experiment can run immediately after setup.
+From the repository root, build a source bundle from the checked-out commit:
+
+```bash
+git archive --format=zip --output=dico-nli-pretraining-colab.zip HEAD
+```
+
+Open [the Colab notebook](colab_joint_f1.ipynb) in a GPU runtime and upload the
+source bundle when setup prompts you.
+Run **Train and compare both models** to compare vanilla DeBERTa-v3-base with
+NLI-trained DeBERTa-v3-base using the same unweighted seed-42 recipe and joint
+development Weighted F1 for checkpoint selection. Read the two `joint` rows in
+the comparison output. Both runs and their official scores are saved to Drive.
+The optional archived ensemble cell uses saved development logits. See the
+[experiment log](docs/analysis/JOINT_F1_ENSEMBLE.md#nli-initialization-follow-up)
+for the development scores and submission decision.
 
 ## First actual training experiment
 

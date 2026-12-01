@@ -12,7 +12,6 @@ from transformers import BertConfig, BertForSequenceClassification, BertTokenize
 
 from dico_nli import predict
 from dico_nli.compare import compare_runs
-from dico_nli.labels import ID_TO_LABEL, LABEL_TO_ID
 from dico_nli.train import score_dev, select_device
 
 
@@ -35,9 +34,9 @@ def run_cli(*arguments):
     return result
 
 
-@pytest.mark.parametrize("smoothing", [None, 0.05])
+@pytest.mark.parametrize(("source_labels", "smoothing"), [(4, None), (4, 0.05), (3, None)])
 def test_cpu_training_checkpoint_both_decoders_and_unlabeled_inference(
-    tmp_path, official_cache, smoothing
+    tmp_path, official_cache, source_labels, smoothing
 ):
     model_dir = tmp_path / "tiny_model"
     model_dir.mkdir()
@@ -69,9 +68,7 @@ def test_cpu_training_checkpoint_both_decoders_and_unlabeled_inference(
             num_hidden_layers=1,
             num_attention_heads=2,
             intermediate_size=32,
-            num_labels=4,
-            id2label=ID_TO_LABEL,
-            label2id=LABEL_TO_ID,
+            num_labels=source_labels,
         )
     )
     if smoothing is not None:
@@ -136,6 +133,7 @@ def test_cpu_training_checkpoint_both_decoders_and_unlabeled_inference(
     dev.drop(columns="reverse_pair_id").to_csv(dev_path, index=False)
     dev.to_csv(reference_path, index=False)
     root = tmp_path / "experiments"
+    reset_args = ("--ignore-mismatched-sizes",) if source_labels == 3 else ()
     run_cli(
         "dico_nli.train",
         "--train-file",
@@ -172,6 +170,7 @@ def test_cpu_training_checkpoint_both_decoders_and_unlabeled_inference(
             if smoothing is not None
             else []
         ),
+        *reset_args,
     )
     (run_dir,) = list(root.iterdir())
     assert json.loads((run_dir / "status.json").read_text())["status"] == "completed"
@@ -188,6 +187,7 @@ def test_cpu_training_checkpoint_both_decoders_and_unlabeled_inference(
     for field in ("run_id", "datasets", "git_commit", "hardware", "resolved_model_revision"):
         assert field in config
     assert config["hardware"]["device"] == "cpu"
+    assert config["ignore_mismatched_sizes"] == (source_labels == 3)
     assert (run_dir / "training.log").stat().st_size > 0
     assert (run_dir / "source_snapshot/src/dico_nli/train.py").is_file()
     assert compare_runs(root).empty  # Synthetic scores never enter actual-run comparisons.

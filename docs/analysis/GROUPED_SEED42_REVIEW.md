@@ -267,7 +267,7 @@ The one-cell Colab launcher is
 checks the trainer patch and baseline settings, and avoids repeating a completed
 matching suite.
 
-### Smoothing result and next encoder comparison
+### Smoothing result
 
 The user reported completion of suite `20261130T232522Z-d6e1ae2c` on a
 Colab T4 with the frozen seed-42 protocol. Pooled joint scores were
@@ -278,17 +278,32 @@ and −0.036 points. NEGATIVE_OTHER precision fell from 58.118% to 54.386%
 and recall rose from 63.990% to 64.249%. This concludes the smoothing trial.
 The smoothing figures are transcribed from Colab output.
 
-The [next notebook](../../notebooks/track1_large_colab.ipynb) changes the
-encoder to Microsoft's pinned DeBERTa-v3-large. The question is whether added
-capacity reduces the 178 false and 139 missed NEGATIVE_OTHER predictions
-while improving classification of reversible pairs. The candidate keeps the
-original unweighted objective, batch size, split, seed, inner checkpoint
-selection and decoders. It uses activation checkpointing to reduce training
-memory. It introduces a different pretrained checkpoint with the pretraining
-overlap uncertainty recorded in the [recipe](../../configs/grouped_large.json).
+### DeBERTa-v3-large trial closed at the Colab session limit
 
-The screen compares pooled joint F1, SoftCons and HardCons separately. To
-advance, require higher pooled F1, nondecreasing SoftCons and HardCons, and
-higher F1 on at least two matched folds. This is a practical replication rule.
-Estimate robustness with matched seeds 43 and 44 before a locked confirmation
-comparison. The larger model has no Track 1 measurement yet.
+**Why we tried it.** The unweighted base model incorrectly rejected 178 valid
+inference rows and missed 139 genuine NEGATIVE_OTHER rows. Together these
+accounted for 317 of its 475 outer-fold errors. Changing class weights, averaging
+two base models and smoothing the targets had produced little reproducible
+movement at that boundary. We tested whether a larger encoder could distinguish
+the underlying phrase relations more accurately.
+
+**How we designed the comparison.** The notebook replaced the base encoder with
+pinned DeBERTa-v3-large and reused the baseline's three frozen folds, seed 42,
+batch size eight and unweighted loss. It enabled activation checkpointing to
+reduce memory use. Each fit selected its checkpoint by inner independent F1.
+The planned assessment used joint F1, SoftCons and HardCons on all three outer
+folds. This design allowed direct comparison with the completed base run.
+[Recipe](../../configs/grouped_large.json) · [Archived notebook](../../notebooks/track1_large_colab.ipynb)
+
+**What happened.** The team reported that the three-fold run did not finish
+within its two-hour Google Colab session. The report does not establish how many
+folds finished or how much additional time the suite needed. Pooled F1, SoftCons
+and HardCons are therefore unavailable for this trial.
+
+**Decision.** A candidate had to be affordable to evaluate across three folds
+before spending further sessions on seed replication. The larger encoder
+exceeded that budget at the first stage. Splitting the trial across sessions
+would add checkpoint management and recovery work for a gain we had yet to
+measure. We closed this line of work and retained the base-model recipes. The
+outcome establishes a compute constraint for this project. The larger encoder's
+relative accuracy remains unknown.

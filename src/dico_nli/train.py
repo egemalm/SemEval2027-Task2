@@ -52,10 +52,16 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--model-name", default="microsoft/deberta-v3-base")
     parser.add_argument("--model-revision", default="main")
-    parser.add_argument(
+    head_options = parser.add_mutually_exclusive_group()
+    head_options.add_argument(
         "--reset-classifier",
         action="store_true",
         help="Replace a pretrained BERT/DeBERTa linear classifier with a fresh four-label head.",
+    )
+    head_options.add_argument(
+        "--ignore-mismatched-sizes",
+        action="store_true",
+        help="Initialize mismatched tensors afresh, e.g. a three-label source classifier.",
     )
     parser.add_argument("--official-cache", type=Path, default=Path(".cache/official_dico_nli"))
     parser.add_argument("--run-kind", choices=("training", "cpu_smoke"), default="training")
@@ -185,12 +191,19 @@ def calculate_class_weights(frame: pd.DataFrame, enabled: bool) -> torch.Tensor 
     )
 
 
-def load_task_model(model_name: str, revision: str, *, reset_classifier: bool = False):
+def load_task_model(
+    model_name: str,
+    revision: str,
+    *,
+    reset_classifier: bool = False,
+    ignore_mismatched_sizes: bool = False,
+):
     """Explicitly adapt an NLI head without silently ignoring weight-size mismatches."""
     if not reset_classifier:
         return AutoModelForSequenceClassification.from_pretrained(
             model_name,
             revision=revision,
+            ignore_mismatched_sizes=ignore_mismatched_sizes,
             num_labels=len(LABELS),
             id2label=ID_TO_LABEL,
             label2id={label: index for index, label in ID_TO_LABEL.items()},
@@ -293,7 +306,10 @@ def run_training(args: argparse.Namespace, run_dir: Path, config: dict) -> None:
         args.model_name, revision=load_revision, use_fast=True
     )
     model = load_task_model(
-        args.model_name, load_revision, reset_classifier=args.reset_classifier
+        args.model_name,
+        load_revision,
+        reset_classifier=args.reset_classifier,
+        ignore_mismatched_sizes=args.ignore_mismatched_sizes,
     ).to(device)
     if args.gradient_checkpointing:
         model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})

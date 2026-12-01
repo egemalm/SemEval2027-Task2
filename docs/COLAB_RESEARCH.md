@@ -1,12 +1,10 @@
 # Controlled research runs on Google Colab
 
 The completed seed-42 comparisons cover class weighting, NLI initialization,
-two ensemble rules and label smoothing. The next trial uses the
-[large-model notebook](../notebooks/track1_large_colab.ipynb). Upload it to a
-Colab GPU runtime and choose **Run all**. It locates the original frozen
-partitions and baseline on Drive, runs three candidate fits and exports a
-review ZIP. If this notebook is already running, let it finish in its existing
-runtime. [Results and selection rule](HANDOFF.md)
+two ensemble rules and label smoothing. The archived
+[large-model notebook](../notebooks/track1_large_colab.ipynb) records the attempted
+capacity comparison. The three-fold run exceeded the available two-hour session
+and the team closed the trial. [Trial log and rationale](analysis/GROUPED_SEED42_REVIEW.md#deberta-v3-large-trial-closed-at-the-colab-session-limit)
 
 For reproduction of the earlier ensemble evaluation, paste the supplied
 `NEXT_COLAB_CELL.txt` into one new cell and run it. It installs the reviewed
