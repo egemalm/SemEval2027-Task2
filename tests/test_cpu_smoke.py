@@ -35,7 +35,10 @@ def run_cli(*arguments):
     return result
 
 
-def test_cpu_training_checkpoint_both_decoders_and_unlabeled_inference(tmp_path, official_cache):
+@pytest.mark.parametrize("smoothing", [None, 0.05])
+def test_cpu_training_checkpoint_both_decoders_and_unlabeled_inference(
+    tmp_path, official_cache, smoothing
+):
     model_dir = tmp_path / "tiny_model"
     model_dir.mkdir()
     vocab = model_dir / "vocab.txt"
@@ -71,6 +74,11 @@ def test_cpu_training_checkpoint_both_decoders_and_unlabeled_inference(tmp_path,
             label2id=LABEL_TO_ID,
         )
     )
+    if smoothing is not None:
+        # Known first-batch logits make the training loss independently checkable.
+        model.classifier.weight.detach().zero_()
+        model.classifier.bias.detach().zero_()
+        model.classifier.bias.detach()[0] = 4.0
     model.save_pretrained(model_dir)
 
     def pair(prefix, first, second, label):
@@ -147,16 +155,36 @@ def test_cpu_training_checkpoint_both_decoders_and_unlabeled_inference(tmp_path,
         "--epochs",
         "1",
         "--batch-size",
-        "2",
+        "2" if smoothing is None else str(len(train)),
         "--max-length",
         "16",
         "--run-kind",
         "cpu_smoke",
         "--deterministic",
+        *(
+            [
+                "--label-smoothing",
+                str(smoothing),
+                "--class-weight",
+                "none",
+                "--gradient-checkpointing",
+            ]
+            if smoothing is not None
+            else []
+        ),
     )
     (run_dir,) = list(root.iterdir())
     assert json.loads((run_dir / "status.json").read_text())["status"] == "completed"
     config = json.loads((run_dir / "run_config.json").read_text())
+    assert config["label_smoothing"] == (0.0 if smoothing is None else smoothing)
+    assert config["gradient_checkpointing"] == (smoothing is not None)
+    if smoothing is not None:
+        # Cross-entropy is logsumexp(logits) minus the target-weighted logit.
+        e_fraction = train.label.eq("EQUIVALENCE").mean()
+        target_e = (1 - smoothing) * e_fraction + smoothing / 4
+        expected_loss = np.log(np.exp(4.0) + 3) - 4.0 * target_e
+        best = json.loads((run_dir / "best_metrics.json").read_text())
+        assert best["train_loss"] == pytest.approx(expected_loss, abs=1e-5)
     for field in ("run_id", "datasets", "git_commit", "hardware", "resolved_model_revision"):
         assert field in config
     assert config["hardware"]["device"] == "cpu"
@@ -186,6 +214,8 @@ def test_cpu_training_checkpoint_both_decoders_and_unlabeled_inference(tmp_path,
         unlabeled,
         "--output-file",
         output,
+        "--logits-file",
+        tmp_path / "inference_logits.npy",
         "--device",
         "cpu",
     )
@@ -193,6 +223,7 @@ def test_cpu_training_checkpoint_both_decoders_and_unlabeled_inference(tmp_path,
     assert submission.columns.tolist() == ["instance_id", "label"]
     assert submission.instance_id.tolist() == dev.instance_id.tolist()
     assert len(submission) == len(dev)
+    assert np.load(tmp_path / "inference_logits.npy", allow_pickle=False).shape == (len(dev), 4)
 
 
 def test_unavailable_metrics_are_missing_not_zero():
@@ -223,6 +254,8 @@ def test_two_checkpoints_average_logits_before_decoding(tmp_path, monkeypatch):
             "dico-predict",
             "--model-dir",
             "first",
+            "--logits-file",
+            str(tmp_path / "ensemble.npy"),
             "--second-model-dir",
             "second",
             "--device",
@@ -242,3 +275,6 @@ def test_two_checkpoints_average_logits_before_decoding(tmp_path, monkeypatch):
     submission = pd.read_csv(output_file, dtype=str)
     assert submission.instance_id.tolist() == ["01", "02"]
     assert submission.label.tolist() == ["FORWARD_ENTAILMENT", "EQUIVALENCE"]
+    np.testing.assert_array_equal(
+        np.load(tmp_path / "ensemble.npy"), (np.array(scores["first"]) + scores["second"]) / 2
+    )

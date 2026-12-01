@@ -1,30 +1,65 @@
 # Project handoff
 
-The [joint-F1 and archived ensemble log](analysis/JOINT_F1_ENSEMBLE.md)
-records the latest small experiments and Colab workflow. The equal-logit
-ensemble reaches 85.42% public development Weighted F1 from two saved seed-42
-logit files. Joint-F1 checkpoint selection is prepared for a new GPU run, with
-no training result yet recorded.
+## English Track 1 results as of 30 November 2026
 
-Start here when taking over SemEval 2027 Task 2 DiCo-NLI, English Track 1.
-The repository contains a working fine-tuning/prediction/evaluation pipeline,
-development rules, verified evidence from two real Colab T4 runs, and analyses.
-There is no need to reconstruct the project state from the chat.
+The highest documented public-development F1 is **85.4247%**. The November 30
+contribution averages the raw logits of the balanced and unweighted seed-42
+DeBERTa-v3-base checkpoints, then applies joint decoding. On the same 660 rows
+it gets three more answers right than the best single checkpoint, improves
+HardCons by 0.7220 percentage points and ties SoftCons. The contributor's
+report records an official rescore of the downloaded predictions. The separate
+training cell that selects checkpoints by joint F1 has no reported result.
+[Ensemble evidence](analysis/JOINT_F1_ENSEMBLE.md) · [Public-dev notebook](../colab_joint_f1.ipynb)
 
-## Current result
+| Public development recipe | Weighted F1 | SoftCons | HardCons | Correct / 660 |
+| --- | ---: | ---: | ---: | ---: |
+| Balanced, independent | 84.5184% | 88.8087% | 85.1986% | 556 |
+| Balanced, joint | 83.8441% | 90.6137% | 85.9206% | 551 |
+| Unweighted, independent | 84.2641% | 88.0866% | 83.7545% | 553 |
+| Unweighted, joint (reported Codabench submission 1076773) | 84.9783% | 90.6137% | 85.9206% | 558 |
+| Equal mean logits, joint | **85.4247%** | **90.6137%** | **86.6426%** | **561** |
 
-| Training | Decode | Seed | Weighted F1 | SoftCons | HardCons | Correct / 660 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Balanced | Independent | 42 | 84.52% | 88.81% | 85.20% | 556 |
-| Balanced | Joint | 42 | 83.84% | 90.61% | 85.92% | 551 |
-| Unweighted | Independent | 42 | 84.26% | 88.09% | 83.75% | 553 |
-| Unweighted | Joint | 42 | **84.98%** | **90.61%** | **85.92%** | **558** |
+### What the frozen folds tell us
 
-Unweighted + joint is the best observed configuration. The improvement over the
-previous best is only 0.46 F1 points and two net correct answers. It is based on
-one seed and is not established as a reliable improvement or a leaderboard rank.
-These are public development results; no competition submission has been made
-through this workflow.
+The grouped study asks how consistently a recipe helps on new phrase pairs.
+Each fold fits on 1,278–1,322 official training rows, selects a checkpoint on
+separate inner rows and predicts its outer assessment once. Together the outer
+folds cover 2,430 rows. An additional 612 rows are reserved for confirmation.
+The public-dev rows above were used for checkpoint selection by the full-training
+runs. Compare recipes within a table. [Protocol and verification](analysis/GROUPED_SEED42_REVIEW.md)
+
+| Pooled outer-fold recipe, seed 42, joint decoding | Weighted F1 | SoftCons | HardCons |
+| --- | ---: | ---: | ---: |
+| Unweighted base | 80.678% | 91.292% | 83.562% |
+| Balanced base | 80.548% | 91.585% | 83.855% |
+| NLI initialization | 80.322% | 90.900% | 83.562% |
+| Equal mean logits | 80.886% | 91.487% | 83.953% |
+| Equal mean probabilities | 80.715% | 91.585% | 83.757% |
+| Unweighted base with 0.05 smoothing | 80.676% | 89.824% | 83.366% |
+
+The first three grouped suites were verified from exported artifacts. The
+ensemble and smoothing figures come from the reported Colab comparisons.
+Equal mean logits gained 0.208 pooled F1 points. The paired changes on folds
+0, 1 and 2 were +1.380, −0.150 and −0.675 points, with a pooled conditional
+95% interval of [−0.660, +1.089]. That supports keeping the ensemble as the
+public-dev leader and the cheaper unweighted checkpoint as the research control.
+
+The baseline made 317 of its 475 errors at the NEGATIVE_OTHER boundary.
+Smoothing lowered precision for that class and lost 1.468 SoftCons points.
+The next capacity test changes to DeBERTa-v3-large on the same three folds.
+The owner reported the Colab run in progress. Its scores are pending. Advance
+to matched seeds 43 and 44 if pooled joint F1 increases, both consistency
+metrics hold or improve and F1 increases on at least two folds.
+[Large-model notebook](../notebooks/track1_large_colab.ipynb) · [Colab guide](COLAB_RESEARCH.md)
+
+### Reusing the predictions
+
+The archived ensemble notebook can regenerate predictions for the public dev
+IDs from tracked logits. For new inputs, pass the unweighted and balanced
+checkpoint directories to `dico-predict --model-dir ... --second-model-dir ...`.
+Add `--logits-file ...` to save the same averaged logits used for decoding.
+For a Track 1 prediction submission, place `track1_predictions.csv` at the ZIP
+root with exactly the columns `instance_id,label` and the IDs for that phase.
 
 The user ran both experiments in Colab on a Tesla T4. Their uploaded predictions
 were independently checked against the official scorer, and saved logits
@@ -72,7 +107,7 @@ The newer logger fix does not change either saved model or archived predictions.
 ## Main findings
 
 - The main weakness is NEGATIVE_OTHER versus the three inference relations, not
-  simply swapping forward and backward labels. The latest joint model has 102
+  simply swapping forward and backward labels. The unweighted joint baseline has 102
   individual errors: 76 cross the negative/other boundary, 22 confuse equivalence
   with entailment, and four directly swap entailment direction.
 - Comparing joint decoders, genuine NEGATIVE_OTHER items correct rose from 75 to
@@ -116,7 +151,11 @@ CSVs, pair summaries and comparison statistics under ignored
 `results/analyses/<analysis-id>/`. It requires no GPU, model weights or private
 Drive access. Keep these regenerated files outside Git.
 
-## Next experiment, not yet run
+## Earlier replication proposal, not yet run
+
+The original public-dev replication below remains a historical controlled
+comparison, but public dev is already used for selection. Prefer the new
+[Colab grouped protocol](COLAB_RESEARCH.md) for prospective model decisions.
 
 Repeat **both** balanced and unweighted training with seed 43, keeping the above
 settings and independent-F1 checkpoint selection fixed. Both decoders are
@@ -128,11 +167,6 @@ Use a CUDA runtime and confirm `torch.cuda.is_available()` before training.
 Use `/content/SemEval2027-Task2` for code/data and a persistent output directory
 such as `/content/drive/MyDrive/DiCoNLI/experiments`. A new clone now contains all
 source changes; the earlier source ZIP overlay is no longer necessary.
-
-A later candidate is a DeBERTa already trained on inference datasets, but its
-three-label output head must be deliberately adapted to this four-label task.
-That experiment has not been implemented or run. Do not just change the model
-ID and assume its labels or classifier shape are compatible.
 
 ## Checkpoints and deliberately external files
 

@@ -62,6 +62,8 @@ def capture_environment(run_dir: Path, device: torch.device) -> dict:
     for name in (
         "src/dico_nli",
         "scripts",
+        "configs",
+        "bundle_manifest.json",
         "pyproject.toml",
         "Makefile",
         "requirements-lock.txt",

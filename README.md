@@ -5,9 +5,15 @@ DiCo-NLI — English (Track 1)**. It trains a Hugging Face sequence classifier
 on the organizer's released English phrase pairs, then jointly decodes each
 source-pair's two directions.
 
-Taking over the project? Start with [the handoff](docs/HANDOFF.md), which records
-the two completed Colab runs, current best result, known limitations and next steps.
-Their small prediction/score snapshots and analysis reports are included in Git.
+The equal-logit ensemble leads on English public development data with **85.4247%
+Weighted F1**, **90.6137% SoftCons** and **86.6426% HardCons**. On the frozen
+training folds its F1 gain occurred on one of three folds. The unweighted base
+model remains the control for the DeBERTa-v3-large comparison. The
+[project handoff](docs/HANDOFF.md) gives both score tables and the evidence behind each decision.
+
+- Reproduce the public-dev ensemble from saved logits in the [joint F1 notebook](colab_joint_f1.ipynb).
+- Run the matched encoder comparison in the [large-model Colab notebook](notebooks/track1_large_colab.ipynb).
+- Review the [grouped study](docs/analysis/GROUPED_SEED42_REVIEW.md) and [Colab setup](docs/COLAB_RESEARCH.md).
 
 The task has four labels:
 

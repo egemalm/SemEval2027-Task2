@@ -52,6 +52,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--model-name", default="microsoft/deberta-v3-base")
     parser.add_argument("--model-revision", default="main")
+    parser.add_argument(
+        "--reset-classifier",
+        action="store_true",
+        help="Replace a pretrained BERT/DeBERTa linear classifier with a fresh four-label head.",
+    )
     parser.add_argument("--official-cache", type=Path, default=Path(".cache/official_dico_nli"))
     parser.add_argument("--run-kind", choices=("training", "cpu_smoke"), default="training")
     parser.add_argument(
@@ -65,6 +70,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--weight-decay", type=float, default=0.01)
     parser.add_argument("--warmup-ratio", type=float, default=0.1)
     parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument(
+        "--gradient-checkpointing",
+        action="store_true",
+        help="Recompute encoder activations during backpropagation to reduce GPU memory use.",
+    )
     parser.add_argument("--max-length", type=int, default=128)
     parser.add_argument("--num-workers", type=int, default=0)
     parser.add_argument("--seed", type=int, default=42)
@@ -76,6 +86,12 @@ def parse_args() -> argparse.Namespace:
         default="mean3",
     )
     parser.add_argument("--class-weight", choices=("balanced", "none"), default="balanced")
+    parser.add_argument(
+        "--label-smoothing",
+        type=float,
+        default=0.0,
+        help="Fraction of the training target mixed with a uniform label distribution (0 to <1).",
+    )
     return parser.parse_args()
 
 
@@ -169,11 +185,40 @@ def calculate_class_weights(frame: pd.DataFrame, enabled: bool) -> torch.Tensor 
     )
 
 
+def load_task_model(model_name: str, revision: str, *, reset_classifier: bool = False):
+    """Explicitly adapt an NLI head without silently ignoring weight-size mismatches."""
+    if not reset_classifier:
+        return AutoModelForSequenceClassification.from_pretrained(
+            model_name,
+            revision=revision,
+            num_labels=len(LABELS),
+            id2label=ID_TO_LABEL,
+            label2id={label: index for index, label in ID_TO_LABEL.items()},
+        )
+    model = AutoModelForSequenceClassification.from_pretrained(model_name, revision=revision)
+    if model.config.model_type not in {"bert", "deberta", "deberta-v2"} or not isinstance(
+        getattr(model, "classifier", None), torch.nn.Linear
+    ):
+        raise ValueError("--reset-classifier supports only BERT/DeBERTa linear classifiers.")
+    old_head = model.classifier
+    model.classifier = torch.nn.Linear(
+        old_head.in_features, len(LABELS), bias=old_head.bias is not None
+    ).to(device=old_head.weight.device, dtype=old_head.weight.dtype)
+    model._init_weights(model.classifier)
+    model.num_labels = model.config.num_labels = len(LABELS)
+    model.config.id2label = dict(ID_TO_LABEL)
+    model.config.label2id = {label: index for index, label in ID_TO_LABEL.items()}
+    model.config.problem_type = "single_label_classification"
+    return model
+
+
 def run_training(args: argparse.Namespace, run_dir: Path, config: dict) -> None:
     if args.epochs < 1 or args.patience < 1 or args.batch_size < 1:
         raise ValueError("epochs, patience, and batch-size must be positive.")
     if not 0 <= args.warmup_ratio < 1:
         raise ValueError("warmup-ratio must be in [0, 1).")
+    if not 0 <= args.label_smoothing < 1:
+        raise ValueError("label-smoothing must be in [0, 1).")
     if args.max_length < 1 or args.num_workers < 0 or args.learning_rate <= 0:
         raise ValueError("max-length/lr must be positive; num-workers must be nonnegative.")
     if args.selection_metric != "weighted_f1" and args.reference_file is None:
@@ -230,6 +275,12 @@ def run_training(args: argparse.Namespace, run_dir: Path, config: dict) -> None:
     model_config = AutoConfig.from_pretrained(args.model_name, revision=args.model_revision)
     resolved_revision = getattr(model_config, "_commit_hash", None)
     config["resolved_model_revision"] = resolved_revision or "local_snapshot"
+    config["classifier_initialization"] = {
+        "reset": args.reset_classifier,
+        "source_label_mapping": model_config.id2label,
+        "target_label_mapping": ID_TO_LABEL,
+        "policy": "fresh_linear_head" if args.reset_classifier else "existing_loader",
+    }
     if Path(args.model_name).is_dir():
         config["local_model_files"] = {
             str(p.relative_to(args.model_name)): fingerprint(p)["sha256"]
@@ -241,13 +292,11 @@ def run_training(args: argparse.Namespace, run_dir: Path, config: dict) -> None:
     tokenizer = AutoTokenizer.from_pretrained(
         args.model_name, revision=load_revision, use_fast=True
     )
-    model = AutoModelForSequenceClassification.from_pretrained(
-        args.model_name,
-        revision=load_revision,
-        num_labels=len(LABELS),
-        id2label=ID_TO_LABEL,
-        label2id={label: index for index, label in ID_TO_LABEL.items()},
+    model = load_task_model(
+        args.model_name, load_revision, reset_classifier=args.reset_classifier
     ).to(device)
+    if args.gradient_checkpointing:
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     train_dataset = PairDataset(train_frame, tokenizer, args.max_length)
     dev_dataset = PairDataset(dev_frame, tokenizer, args.max_length)
     train_loader = DataLoader(
@@ -271,7 +320,10 @@ def run_training(args: argparse.Namespace, run_dir: Path, config: dict) -> None:
         num_training_steps=total_steps,
     )
     weights = calculate_class_weights(train_frame, args.class_weight == "balanced")
-    loss_function = CrossEntropyLoss(weight=weights.to(device) if weights is not None else None)
+    loss_function = CrossEntropyLoss(
+        weight=weights.to(device) if weights is not None else None,
+        label_smoothing=args.label_smoothing,
+    )
 
     config.update(
         {

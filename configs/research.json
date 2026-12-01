@@ -1,0 +1,40 @@
+{
+  "protocol": "prospective-grouped-v1",
+  "selection": "independent Weighted F1 on inner selection only; report both decoders on outer assessment",
+  "common": {
+    "epochs": 8,
+    "patience": 3,
+    "batch_size": 8,
+    "max_length": 128,
+    "learning_rate": 0.00002,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "decode": "independent",
+    "selection_metric": "weighted_f1"
+  },
+  "recipes": {
+    "base_none": {
+      "model_name": "microsoft/deberta-v3-base",
+      "model_revision": "8ccc9b6f36199bec6961081d44eb72fb3f7353f3",
+      "class_weight": "none",
+      "reset_classifier": false,
+      "external_resources": "Original baseline backbone; no additional task training data."
+    },
+    "base_balanced": {
+      "model_name": "microsoft/deberta-v3-base",
+      "model_revision": "8ccc9b6f36199bec6961081d44eb72fb3f7353f3",
+      "class_weight": "balanced",
+      "reset_classifier": false,
+      "external_resources": "Matched class-weight ablation of base_none."
+    },
+    "nli_none": {
+      "model_name": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+      "model_revision": "6f5cf0a2b59cabb106aca4c287eed12e357e90eb",
+      "class_weight": "none",
+      "reset_classifier": true,
+      "external_resources": "MIT model; model card declares MultiNLI, FEVER-NLI and ANLI pre-fine-tuning. Retain encoder/pooler, reset the entire linear output head. External-data contamination is not ruled out."
+    }
+  },
+  "replication_seeds": [42, 43, 44],
+  "acceptance": "Run matched seed-42 folds first, then seeds 43 and 44 for the baseline and a promising candidate. Report all seeds/folds, pooled out-of-fold official scores, paired differences and per-class errors. No best-seed selection. Reserve holdout for one locked comparison; if inconclusive do not claim improvement."
+}

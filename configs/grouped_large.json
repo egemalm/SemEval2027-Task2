@@ -1,0 +1,31 @@
+{
+  "protocol": "grouped-large-encoder-v1",
+  "selection": "independent Weighted F1 on inner selection only; report both decoders on outer assessment",
+  "common": {
+    "epochs": 8,
+    "patience": 3,
+    "batch_size": 8,
+    "max_length": 128,
+    "learning_rate": 2e-05,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "decode": "independent",
+    "selection_metric": "weighted_f1"
+  },
+  "recipes": {
+    "large_none": {
+      "model_name": "microsoft/deberta-v3-large",
+      "model_revision": "64a8c8eab3e352a784c658aef62be1662607476f",
+      "class_weight": "none",
+      "reset_classifier": false,
+      "gradient_checkpointing": true,
+      "external_resources": "Microsoft DeBERTa-v3-large (MIT), pretrained encoder with a new four-class task head. Fine-tune only on the official train fit rows. Pretraining overlap is unknown."
+    }
+  },
+  "replication_seeds": [
+    42,
+    43,
+    44
+  ],
+  "acceptance": "Seed 42 screen: require higher pooled joint Weighted F1, no decline in pooled joint SoftCons or HardCons, and positive joint F1 changes on at least two of three matched folds. If eligible, replicate both recipes at seeds 43 and 44. Review paired changes on all three metrics and NEGATIVE_OTHER errors before a locked confirmation comparison."
+}

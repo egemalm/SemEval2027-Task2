@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+import numpy as np
 from torch.utils.data import DataLoader
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
@@ -22,6 +23,9 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--input-file", type=Path, required=True)
     parser.add_argument("--output-file", type=Path, required=True)
+    parser.add_argument(
+        "--logits-file", type=Path, help="Optionally save logits in input row order."
+    )
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument(
         "--max-length",
@@ -66,6 +70,12 @@ def main() -> None:
     if args.output_file.exists() and not args.force:
         raise FileExistsError(f"Prediction file already exists: {args.output_file}")
 
+    if args.logits_file:
+        if args.logits_file.resolve() == args.output_file.resolve():
+            raise ValueError("Prediction CSV and logits must use different paths.")
+        if args.logits_file.exists() and not args.force:
+            raise FileExistsError(f"Logits file already exists: {args.logits_file}")
+
     set_seed(args.seed)
     device = select_device(args.device)
     frame = load_examples(args.input_file)
@@ -78,6 +88,10 @@ def main() -> None:
 
     args.output_file.parent.mkdir(parents=True, exist_ok=True)
     predictions.to_csv(args.output_file, index=False, lineterminator="\n")
+    if args.logits_file:
+        args.logits_file.parent.mkdir(parents=True, exist_ok=True)
+        with args.logits_file.open("wb") as handle:
+            np.save(handle, logits, allow_pickle=False)
     print(f"Wrote {len(predictions)} predictions to {args.output_file}")
 
 

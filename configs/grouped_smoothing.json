@@ -1,0 +1,27 @@
+{
+  "protocol": "prospective-grouped-v1-smoothing-followup",
+  "selection": "independent Weighted F1 on inner selection only; report both decoders on outer assessment",
+  "common": {
+    "epochs": 8,
+    "patience": 3,
+    "batch_size": 8,
+    "max_length": 128,
+    "learning_rate": 0.00002,
+    "weight_decay": 0.01,
+    "warmup_ratio": 0.1,
+    "decode": "independent",
+    "selection_metric": "weighted_f1"
+  },
+  "recipes": {
+    "base_none_ls005": {
+      "model_name": "microsoft/deberta-v3-base",
+      "model_revision": "8ccc9b6f36199bec6961081d44eb72fb3f7353f3",
+      "class_weight": "none",
+      "reset_classifier": false,
+      "external_resources": "Original baseline backbone; no additional task training data.",
+      "label_smoothing": 0.05
+    }
+  },
+  "replication_seeds": [42],
+  "acceptance": "One exploratory seed-42 comparison against base_none on the same frozen folds. Primary contrast: joint Weighted F1. Require a positive pooled delta and gains on at least two folds to consider replication. Review all three official metrics and NEGATIVE_OTHER errors. A material unexplained tradeoff or negligible gain does not justify replication. Report both decoders and all folds. No smoothing sweep or confirmation-set scoring."
+}
