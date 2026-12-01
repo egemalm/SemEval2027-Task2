@@ -5,10 +5,12 @@ import os
 import subprocess
 import sys
 
+import numpy as np
 import pandas as pd
 import pytest
 from transformers import BertConfig, BertForSequenceClassification, BertTokenizerFast
 
+from dico_nli import predict
 from dico_nli.compare import compare_runs
 from dico_nli.labels import ID_TO_LABEL, LABEL_TO_ID
 from dico_nli.train import score_dev, select_device
@@ -208,3 +210,35 @@ def test_cpu_fallback_and_unavailable_cuda(monkeypatch):
     assert str(select_device("auto")) == "cpu"
     with pytest.raises(RuntimeError, match="--device cpu"):
         select_device("cuda")
+
+
+def test_two_checkpoints_average_logits_before_decoding(tmp_path, monkeypatch):
+    input_file = tmp_path / "input.csv"
+    output_file = tmp_path / "output.csv"
+    input_file.write_text("instance_id,text1,text2\n01,cat,animal\n02,dog,animal\n")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "dico-predict",
+            "--model-dir",
+            "first",
+            "--second-model-dir",
+            "second",
+            "--device",
+            "cpu",
+            "--input-file",
+            str(input_file),
+            "--output-file",
+            str(output_file),
+        ],
+    )
+    scores = {
+        "first": [[4, 0, 0, 0], [4, 0, 0, 0]],
+        "second": [[0, 5, 0, 0], [0, 3, 0, 0]],
+    }
+    monkeypatch.setattr(predict, "checkpoint_logits", lambda path, *_: np.array(scores[path.name]))
+    predict.main()
+    submission = pd.read_csv(output_file, dtype=str)
+    assert submission.instance_id.tolist() == ["01", "02"]
+    assert submission.label.tolist() == ["FORWARD_ENTAILMENT", "EQUIVALENCE"]

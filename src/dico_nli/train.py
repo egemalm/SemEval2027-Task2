@@ -208,7 +208,8 @@ def run_training(args: argparse.Namespace, run_dir: Path, config: dict) -> None:
             config["official_scorer_provenance"] = provenance
             for name, digest in config["official_scorer_files"].items():
                 declared = provenance["files"].get(f"evaluation_functions/{name}", {})
-                if declared.get("sha256") != digest:
+                expected = declared.get("sha256") if isinstance(declared, dict) else declared
+                if expected != digest:
                     raise ValueError(
                         f"Cached official scorer {name} differs from its provenance. "
                         "Inspect and re-fetch before training."

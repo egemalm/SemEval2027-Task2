@@ -1,5 +1,11 @@
 # Project handoff
 
+The [joint-F1 and archived ensemble log](analysis/JOINT_F1_ENSEMBLE.md)
+records the latest small experiments and Colab workflow. The equal-logit
+ensemble reaches 85.42% public development Weighted F1 from two saved seed-42
+logit files. Joint-F1 checkpoint selection is prepared for a new GPU run, with
+no training result yet recorded.
+
 Start here when taking over SemEval 2027 Task 2 DiCo-NLI, English Track 1.
 The repository contains a working fine-tuning/prediction/evaluation pipeline,
 development rules, verified evidence from two real Colab T4 runs, and analyses.

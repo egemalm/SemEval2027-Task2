@@ -99,6 +99,14 @@ If PowerShell reports that script execution is disabled, use the command above
 exactly; `-ExecutionPolicy Bypass` applies only to that invocation and does not
 change the machine-wide policy.
 
+## Try joint Weighted F1 in Colab
+
+Open [the Colab notebook](colab_joint_f1.ipynb) in a GPU runtime. It includes
+the unweighted seed-42 run with joint-F1 checkpoint selection and a separate
+cell that scores the equal average of the two archived development-logit files.
+The latter uses the public development set and needs no checkpoint weights.
+Either experiment can run immediately after setup.
+
 ## First actual training experiment
 
 The first controlled experiment is DeBERTa-v3-base on the official English

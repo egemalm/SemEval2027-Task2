@@ -17,6 +17,9 @@ from .train import build_predictions, predict_logits, select_device, set_seed
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, required=True)
+    parser.add_argument(
+        "--second-model-dir", type=Path, help="Average two checkpoints' logits before decoding."
+    )
     parser.add_argument("--input-file", type=Path, required=True)
     parser.add_argument("--output-file", type=Path, required=True)
     parser.add_argument("--batch-size", type=int, default=32)
@@ -34,25 +37,14 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> None:
-    args = parse_args()
-    if args.batch_size < 1:
-        raise ValueError("batch-size must be positive.")
-    if not args.model_dir.is_dir():
-        raise FileNotFoundError(f"Model directory not found: {args.model_dir}")
-    if args.output_file.exists() and not args.force:
-        raise FileExistsError(f"Prediction file already exists: {args.output_file}")
-
-    set_seed(args.seed)
-    device = select_device(args.device)
-    frame = load_examples(args.input_file)
-    # Inference never consumes labels or gold reverse-pair links, even if supplied.
-    frame = frame.drop(columns=["label", "reverse_pair_id"], errors="ignore")
-    tokenizer = AutoTokenizer.from_pretrained(args.model_dir, use_fast=True)
-    model = AutoModelForSequenceClassification.from_pretrained(args.model_dir).to(device)
+def checkpoint_logits(model_dir, frame, device, args):
+    if not model_dir.is_dir():
+        raise FileNotFoundError(f"Model directory not found: {model_dir}")
+    tokenizer = AutoTokenizer.from_pretrained(model_dir, use_fast=True)
+    model = AutoModelForSequenceClassification.from_pretrained(model_dir).to(device)
     if [model.config.id2label.get(i) for i in range(len(LABELS))] != list(LABELS):
         raise ValueError("Checkpoint label order does not match this project's four task labels.")
-    inference_config = args.model_dir / "inference_config.json"
+    inference_config = model_dir / "inference_config.json"
     saved = json.loads(inference_config.read_text()) if inference_config.is_file() else {}
     max_length = args.max_length if args.max_length is not None else saved.get("max_length", 128)
     if max_length < 1:
@@ -64,7 +56,24 @@ def main() -> None:
         shuffle=False,
         num_workers=args.num_workers,
     )
-    logits = predict_logits(model, loader, device)
+    return predict_logits(model, loader, device)
+
+
+def main() -> None:
+    args = parse_args()
+    if args.batch_size < 1:
+        raise ValueError("batch-size must be positive.")
+    if args.output_file.exists() and not args.force:
+        raise FileExistsError(f"Prediction file already exists: {args.output_file}")
+
+    set_seed(args.seed)
+    device = select_device(args.device)
+    frame = load_examples(args.input_file)
+    # Inference never consumes labels or gold reverse-pair links, even if supplied.
+    frame = frame.drop(columns=["label", "reverse_pair_id"], errors="ignore")
+    logits = checkpoint_logits(args.model_dir, frame, device, args)
+    if args.second_model_dir is not None:
+        logits = (logits + checkpoint_logits(args.second_model_dir, frame, device, args)) / 2
     predictions = build_predictions(frame, logits, args.decode)
 
     args.output_file.parent.mkdir(parents=True, exist_ok=True)
