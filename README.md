@@ -11,6 +11,7 @@ training folds its F1 gain occurred on one of three folds. The unweighted base
 model remains the control for the DeBERTa-v3-large comparison. The
 [project handoff](docs/HANDOFF.md) gives both score tables and the evidence behind each decision.
 
+- Use the [Track 1 report briefing](docs/report/README.md) to write the SemEval system paper.
 - Reproduce the public-dev ensemble from saved logits in the [joint F1 notebook](colab_joint_f1.ipynb).
 - Run the matched encoder comparison in the [large-model Colab notebook](notebooks/track1_large_colab.ipynb).
 - Review the [grouped study](docs/analysis/GROUPED_SEED42_REVIEW.md) and [Colab setup](docs/COLAB_RESEARCH.md).
