@@ -1,17 +1,18 @@
 # Project handoff
 
-The [joint-F1 and archived ensemble log](analysis/JOINT_F1_ENSEMBLE.md)
-records the latest small experiments and Colab workflow. The equal-logit
-ensemble reaches 85.42% public development Weighted F1 from two saved seed-42
-logit files. Joint-F1 checkpoint selection is prepared for a new GPU run, with
-no training result yet recorded.
+The equal-logit ensemble still has the highest observed public development
+Weighted F1 at 85.42%. The latest joint-decoded export scored 85.29% F1, 92.78%
+SoftCons and 88.45% HardCons. We are keeping the experiment in the repository
+and leaving this version out of the final submission because F1 was lower.
+The [experiment log](analysis/JOINT_F1_ENSEMBLE.md#nli-initialization-follow-up)
+records the tradeoff and which run metadata is still missing.
 
 Start here when taking over SemEval 2027 Task 2 DiCo-NLI, English Track 1.
 The repository contains a working fine-tuning/prediction/evaluation pipeline,
 development rules, verified evidence from two real Colab T4 runs, and analyses.
 There is no need to reconstruct the project state from the chat.
 
-## Current result
+## Archived single-model results
 
 | Training | Decode | Seed | Weighted F1 | SoftCons | HardCons | Correct / 660 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -20,14 +21,12 @@ There is no need to reconstruct the project state from the chat.
 | Unweighted | Independent | 42 | 84.26% | 88.09% | 83.75% | 553 |
 | Unweighted | Joint | 42 | **84.98%** | **90.61%** | **85.92%** | **558** |
 
-Unweighted + joint is the best observed configuration. The improvement over the
-previous best is only 0.46 F1 points and two net correct answers. It is based on
-one seed and is not established as a reliable improvement or a leaderboard rank.
-These are public development results; no competition submission has been made
-through this workflow.
+Unweighted + joint had the highest F1 among these four rows. It gained 0.46 F1
+points and two net correct answers over the previous best. The comparison uses
+one seed on public development data.
 
-The user ran both experiments in Colab on a Tesla T4. Their uploaded predictions
-were independently checked against the official scorer, and saved logits
+Both archived training runs used a Tesla T4 in Colab. The predictions were
+checked against the official scorer, and the saved logits
 reproduce both decoding modes. The checkpoint weights were not uploaded for
 analysis; GPU inference itself was not independently repeated locally.
 
@@ -72,7 +71,7 @@ The newer logger fix does not change either saved model or archived predictions.
 ## Main findings
 
 - The main weakness is NEGATIVE_OTHER versus the three inference relations, not
-  simply swapping forward and backward labels. The latest joint model has 102
+  simply swapping forward and backward labels. The archived unweighted joint model has 102
   individual errors: 76 cross the negative/other boundary, 22 confuse equivalence
   with entailment, and four directly swap entailment direction.
 - Comparing joint decoders, genuine NEGATIVE_OTHER items correct rose from 75 to
@@ -128,11 +127,6 @@ Use a CUDA runtime and confirm `torch.cuda.is_available()` before training.
 Use `/content/SemEval2027-Task2` for code/data and a persistent output directory
 such as `/content/drive/MyDrive/DiCoNLI/experiments`. A new clone now contains all
 source changes; the earlier source ZIP overlay is no longer necessary.
-
-A later candidate is a DeBERTa already trained on inference datasets, but its
-three-label output head must be deliberately adapted to this four-label task.
-That experiment has not been implemented or run. Do not just change the model
-ID and assume its labels or classifier shape are compatible.
 
 ## Checkpoints and deliberately external files
 

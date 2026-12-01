@@ -101,11 +101,21 @@ change the machine-wide policy.
 
 ## Try joint Weighted F1 in Colab
 
-Open [the Colab notebook](colab_joint_f1.ipynb) in a GPU runtime. It includes
-the unweighted seed-42 run with joint-F1 checkpoint selection and a separate
-cell that scores the equal average of the two archived development-logit files.
-The latter uses the public development set and needs no checkpoint weights.
-Either experiment can run immediately after setup.
+From the repository root, build a source bundle from the checked-out commit:
+
+```bash
+git archive --format=zip --output=dico-nli-pretraining-colab.zip HEAD
+```
+
+Open [the Colab notebook](colab_joint_f1.ipynb) in a GPU runtime and upload the
+source bundle when setup prompts you.
+Run **Train and compare both models** to compare vanilla DeBERTa-v3-base with
+NLI-trained DeBERTa-v3-base using the same unweighted seed-42 recipe and joint
+development Weighted F1 for checkpoint selection. Read the two `joint` rows in
+the comparison output. Both runs and their official scores are saved to Drive.
+The optional archived ensemble cell uses saved development logits. See the
+[experiment log](docs/analysis/JOINT_F1_ENSEMBLE.md#nli-initialization-follow-up)
+for the development scores and submission decision.
 
 ## First actual training experiment
 

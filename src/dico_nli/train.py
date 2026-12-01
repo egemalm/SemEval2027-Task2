@@ -52,6 +52,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--model-name", default="microsoft/deberta-v3-base")
     parser.add_argument("--model-revision", default="main")
+    parser.add_argument(
+        "--ignore-mismatched-sizes",
+        action="store_true",
+        help="Initialize mismatched tensors afresh, e.g. a three-label source classifier.",
+    )
     parser.add_argument("--official-cache", type=Path, default=Path(".cache/official_dico_nli"))
     parser.add_argument("--run-kind", choices=("training", "cpu_smoke"), default="training")
     parser.add_argument(
@@ -247,6 +252,7 @@ def run_training(args: argparse.Namespace, run_dir: Path, config: dict) -> None:
         num_labels=len(LABELS),
         id2label=ID_TO_LABEL,
         label2id={label: index for index, label in ID_TO_LABEL.items()},
+        ignore_mismatched_sizes=args.ignore_mismatched_sizes,
     ).to(device)
     train_dataset = PairDataset(train_frame, tokenizer, args.max_length)
     dev_dataset = PairDataset(dev_frame, tokenizer, args.max_length)
