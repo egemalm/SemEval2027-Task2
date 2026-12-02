@@ -1,6 +1,6 @@
 # SemEval 2027 Task 2, Track 1 — report briefing
 
-Evidence through December 2, 2026. Joint decoding improved paired correctness more consistently than it improved item-level Weighted F1. On the grouped outer folds, it completed 26 additional reversible pairs for the unweighted model, increasing HardCons by 2.54 percentage points and Weighted F1 by 0.14 points. The December 2 blend achieved the highest measured public-development Weighted F1. The unweighted single checkpoint remains the research reference. Final evaluation scores and placement are pending.
+Evidence through December 2, 2026. Joint decoding improved paired correctness more consistently than it improved item-level Weighted F1. On the grouped outer folds, it completed 26 additional reversible pairs for the unweighted model, increasing HardCons by 2.54 percentage points and Weighted F1 by 0.14 points. The subsequent Qwen replication and latest development scores are documented in the [companion briefing](FOLLOW_UP.md). The unweighted single checkpoint remains the research reference. Final evaluation scores and placement are pending.
 
 ## Task and data
 

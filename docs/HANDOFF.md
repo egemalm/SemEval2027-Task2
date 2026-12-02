@@ -2,7 +2,9 @@
 
 ## English Track 1 results
 
-The December 2 blend leads on public development with **85.4918% Weighted F1**.
+The Qwen ensemble has since reached **87.1451% verified development Weighted F1**. Seed 13 with plain bidirectional decoding scored **87.21%** in the Colab log. [Replication log and submission choice](analysis/QWEN_LORA_REPLICATION.md) · [Writer’s companion briefing](report/FOLLOW_UP.md)
+
+The earlier December 2 blend scored **85.4918% Weighted F1**.
 The November 30 ensemble averages the raw logits of the balanced and unweighted seed-42
 DeBERTa-v3-base checkpoints, then applies joint decoding. On the same 660 rows
 it gets three more answers right than the archived unweighted checkpoint, improves

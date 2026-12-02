@@ -5,13 +5,11 @@ DiCo-NLI — English (Track 1)**. It trains a Hugging Face sequence classifier
 on the organizer's released English phrase pairs, then jointly decodes each
 source-pair's two directions.
 
-The selected English development ZIP scored **85.4918% Weighted F1**, **91.3357%
-SoftCons** and **87.0036% HardCons** with the organizer’s evaluator. It combines
-the archived two-model ensemble with a classifier trained on frozen NLI features.
-The ZIP is ready for the CodaBench development phase. Running Colab again is
-optional. See the [submission handoff](docs/HANDOFF.md#december-2-development-submission)
-for the local upload path and the [single-cell notebook](notebooks/track1_fast_f1.ipynb)
-to reproduce the comparison or predict new IDs.
+The Qwen2.5-1.5B LoRA ensemble reproduced **0.8715 public-dev Weighted F1**.
+The highest individual result was **0.8721** for seed 13 with bidirectional
+decoding. See the [replication log](docs/analysis/QWEN_LORA_REPLICATION.md) and
+the [companion report briefing](docs/report/FOLLOW_UP.md) for the evidence,
+selection decision and comparison with earlier experiments.
 
 - Use the [Track 1 report briefing](docs/report/README.md) to write the SemEval system paper.
 - Reproduce the public-dev ensemble from saved logits in the [joint F1 notebook](colab_joint_f1.ipynb).
