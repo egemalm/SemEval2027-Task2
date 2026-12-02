@@ -57,6 +57,9 @@ already cached. For new IDs, reproducing the blend requires both original
 Drive checkpoints listed below. If either is missing, the notebook reports
 that it used the standalone classifier. [Single-cell notebook](../notebooks/track1_fast_f1.ipynb)
 
+The subsequent binary-classifier and selective-switching experiments retained the
+December 2 submission. [Held-out results and decision](analysis/SELECTIVE_OTHER.md)
+
 ### What the frozen folds tell us
 
 The grouped study asks how consistently a recipe helps on new phrase pairs.
