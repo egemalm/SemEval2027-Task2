@@ -1,6 +1,6 @@
 # SemEval 2027 Task 2, Track 1 — report briefing
 
-Evidence through November 30, 2026. Joint decoding improved paired correctness more consistently than it improved item-level Weighted F1. On the grouped outer folds, it completed 26 additional reversible pairs for the unweighted model, increasing HardCons by 2.54 percentage points and Weighted F1 by 0.14 points. The equal-logit ensemble achieved the best documented public-development profile. The unweighted single checkpoint remains the research reference. Final evaluation scores and placement are pending.
+Evidence through December 2, 2026. Joint decoding improved paired correctness more consistently than it improved item-level Weighted F1. On the grouped outer folds, it completed 26 additional reversible pairs for the unweighted model, increasing HardCons by 2.54 percentage points and Weighted F1 by 0.14 points. The December 2 blend achieved the highest measured public-development Weighted F1. The unweighted single checkpoint remains the research reference. Final evaluation scores and placement are pending.
 
 ## Task and data
 
@@ -31,7 +31,7 @@ The equal-logit ensemble averages the balanced and unweighted checkpoints' raw l
 
 ## Public-development results
 
-All five scores were reproduced with the unmodified organizer evaluator from the archived development logits.
+The unmodified organizer evaluator scored all six recipes on the same 660 public development rows.
 
 | Recipe | Weighted F1 | SoftCons | HardCons | Correct / 660 |
 | --- | ---: | ---: | ---: | ---: |
@@ -39,11 +39,14 @@ All five scores were reproduced with the unmodified organizer evaluator from the
 | Balanced, joint | 83.8441% | 90.6137% | 85.9206% | 551 |
 | Unweighted, independent | 84.2641% | 88.0866% | 83.7545% | 553 |
 | Unweighted, joint | 84.9783% | 90.6137% | 85.9206% | 558 |
-| Equal mean logits, joint | **85.4247%** | **90.6137%** | **86.6426%** | **561** |
+| Equal mean logits, joint | 85.4247% | 90.6137% | 86.6426% | 561 |
+| Frozen NLI classifier + equal mean logits, joint | **85.4918%** | 91.3357% | 87.0036% | 562 |
 
 Joint decoding improved both consistency metrics on both checkpoints. Weighted F1 fell by 0.67 points for the balanced checkpoint and rose by 0.71 points for the unweighted one. The ensemble gained 0.45 F1 points and 0.72 HardCons points over the best single checkpoint, fixing 15 wrong rows and losing 12 correct rows. Both recipes had 251 soft-consistent pairs. Fully correct pairs rose from 238 to 240 out of 277. The dev set was used to select the full-training checkpoints. [Archived metrics](../experiments/metrics.csv) · [Ensemble notebook](../../colab_joint_f1.ipynb)
 
 A subsequent public-dev prediction export scored 85.2904% F1, 92.7798% SoftCons and 88.4477% HardCons. It improved both consistency scores and the team retained the ensemble for its higher F1. Attribution to a specific initialization requires the corresponding run configuration. [Export analysis](../analysis/JOINT_F1_ENSEMBLE.md#nli-initialization-follow-up)
+
+The December 2 blend fixed six archived-ensemble errors and introduced five on the public split used for recipe selection. The organizer scorer verified the prepared ZIP locally. [December 2 submission handoff](../HANDOFF.md#december-2-development-submission)
 
 The handoff records CodaBench development submission `1076773` for the unweighted joint model. Its scores are reproducible locally. The public CodaBench page did not provide a usable submission or leaderboard record during verification. The documented ensemble ZIP contains public-development predictions. [Handoff](../HANDOFF.md) · [CodaBench](https://www.codabench.org/competitions/18038/)
 
@@ -68,7 +71,7 @@ The equal-logit ensemble gained 0.208 pooled F1 points over unweighted joint, wi
 ## Error analysis
 
 - The unweighted joint model made 76 of 102 public-dev errors and 317 of 475 outer-fold errors at the other-class boundary. On the outer folds, it rejected 178 valid inference rows as other, missed 139 genuine other rows, and directly swapped entailment direction on 10 rows. [Public-dev analysis](../analysis/UNWEIGHTED_COMPARISON.md) · [Grouped analysis](../analysis/GROUPED_SEED42_REVIEW.md)
-- The public-dev ensemble's class F1 was 85.21% for equivalence, 90.81% for forward entailment, 90.08% for backward entailment, and 67.78% for other. Of 99 errors, 77 crossed the other-class boundary. The ensemble correctly recognized 81 genuine other items, compared with 82 for unweighted joint. [Ensemble reproduction](../../colab_joint_f1.ipynb)
+- The November 30 ensemble's class F1 was 85.21% for equivalence, 90.81% for forward entailment, 90.08% for backward entailment, and 67.78% for other. Of 99 errors, 77 crossed the other-class boundary. The ensemble correctly recognized 81 genuine other items, compared with 82 for unweighted joint. [Ensemble reproduction](../../colab_joint_f1.ipynb)
 - Of the 39 reversible public-dev pairs that failed HardCons for unweighted joint, 26 received other/other and 13 received a wrong but reversal-compatible inference relation. A paired example and a four-way confusion matrix can illustrate why consistency and correctness need separate metrics. [Error examples](../analysis/UNWEIGHTED_COMPARISON.md)
 
 ## Paper structure and reproducibility

@@ -5,11 +5,13 @@ DiCo-NLI — English (Track 1)**. It trains a Hugging Face sequence classifier
 on the organizer's released English phrase pairs, then jointly decodes each
 source-pair's two directions.
 
-The equal-logit ensemble leads on English public development data with **85.4247%
-Weighted F1**, **90.6137% SoftCons** and **86.6426% HardCons**. On the frozen
-training folds its F1 gain occurred on one of three folds. The DeBERTa-v3-large trial exceeded the available
-two-hour Colab session. We closed that trial and retained the base-model recipes. The
-[project handoff](docs/HANDOFF.md) gives both score tables and the evidence behind each decision.
+The selected English development ZIP scored **85.4918% Weighted F1**, **91.3357%
+SoftCons** and **87.0036% HardCons** with the organizer’s evaluator. It combines
+the archived two-model ensemble with a classifier trained on frozen NLI features.
+The ZIP is ready for the CodaBench development phase. Running Colab again is
+optional. See the [submission handoff](docs/HANDOFF.md#december-2-development-submission)
+for the local upload path and the [single-cell notebook](notebooks/track1_fast_f1.ipynb)
+to reproduce the comparison or predict new IDs.
 
 - Use the [Track 1 report briefing](docs/report/README.md) to write the SemEval system paper.
 - Reproduce the public-dev ensemble from saved logits in the [joint F1 notebook](colab_joint_f1.ipynb).

@@ -2,8 +2,8 @@
 
 ## English Track 1 results
 
-The highest documented public-development F1 is **85.4247%**. The November 30
-contribution averages the raw logits of the balanced and unweighted seed-42
+The December 2 blend leads on public development with **85.4918% Weighted F1**.
+The November 30 ensemble averages the raw logits of the balanced and unweighted seed-42
 DeBERTa-v3-base checkpoints, then applies joint decoding. On the same 660 rows
 it gets three more answers right than the archived unweighted checkpoint, improves
 HardCons by 0.7220 percentage points and ties SoftCons. The contributor's
@@ -19,8 +19,43 @@ its checkpoint.
 | Balanced, joint | 83.8441% | 90.6137% | 85.9206% | 551 |
 | Unweighted, independent | 84.2641% | 88.0866% | 83.7545% | 553 |
 | Unweighted, joint (reported Codabench submission 1076773) | 84.9783% | 90.6137% | 85.9206% | 558 |
-| Equal mean logits, joint | **85.4247%** | 90.6137% | 86.6426% | 561 |
-| Subsequent joint export | 85.2904% | **92.7798%** | **88.4477%** | **562** |
+| Equal mean logits, joint | 85.4247% | 90.6137% | 86.6426% | 561 |
+| Subsequent joint export | 85.2904% | **92.7798%** | **88.4477%** | 562 |
+| Frozen NLI classifier + archived ensemble, joint | **85.4918%** | 91.3357% | 87.0036% | 562 |
+
+### December 2 development submission
+
+Upload the local file
+`results/submissions/20261202T202742Z-e3992aba/track1_dev_submission.zip`
+to the English Track 1 **development** phase. Its single root entry,
+`track1_predictions.csv`, has the exact `instance_id,label` header and all
+660 public-dev IDs in participant order. The CSV extracted from this ZIP was
+rescored with the pinned organizer evaluator. Its SHA-256 is
+`520381129fa7b80bea56fc6271637d87b0e0ff58ad2aeb362bb81e9251efffea`.
+The local score is ready to report as a development result. A CodaBench receipt
+and hidden-test score are pending.
+
+| Recipe on the same 660 rows | Independent Weighted F1 | Joint Weighted F1 |
+| --- | ---: | ---: |
+| Archived ensemble | 85.4035% | 85.4247% |
+| Frozen NLI classifier | 80.1939% | 80.6037% |
+| Fixed blend | 85.2085% | **85.4918%** |
+
+The logistic regression was fit once on the 3,042 official training rows. Its
+inputs are the frozen NLI encoder’s outputs for both phrase orders, phrase lengths
+and word overlap. The encoder revision is `b3546ea6b0346eb6f8d5d68b13c7dc6d0376b3d7`.
+The blend averages its four class scores with the archived ensemble’s four logits,
+giving the frozen classifier 50% weight and each archived model 25%. Public-dev
+Weighted F1 selected the recipe and decoder. The joint blend fixed six of the
+archived ensemble’s errors and introduced five, a gain of 0.0670 percentage points.
+The 0.90 target remains unmet. [Encoder model card](https://huggingface.co/MoritzLaurer/DeBERTa-v3-large-mnli-fever-anli-ling-wanli)
+
+Submitting the prepared ZIP requires no Colab run. Run the single cell to
+reproduce the comparison or generate predictions for a new unlabeled English
+participant file. The measured CPU run took 198.5 seconds with the encoder
+already cached. For new IDs, reproducing the blend requires both original
+Drive checkpoints listed below. If either is missing, the notebook reports
+that it used the standalone classifier. [Single-cell notebook](../notebooks/track1_fast_f1.ipynb)
 
 ### What the frozen folds tell us
 
@@ -44,8 +79,8 @@ The first three grouped suites were verified from exported artifacts. The
 ensemble and smoothing figures come from the reported Colab comparisons.
 Equal mean logits gained 0.208 pooled F1 points. The paired changes on folds
 0, 1 and 2 were +1.380, −0.150 and −0.675 points, with a pooled conditional
-95% interval of [−0.660, +1.089]. That supports keeping the ensemble as the
-public-dev leader and the cheaper unweighted checkpoint as the research control.
+95% interval of [−0.660, +1.089]. The unweighted checkpoint remains the cheaper
+research control. The December 2 blend has only been assessed on public development.
 
 The baseline made 317 of its 475 errors at the NEGATIVE_OTHER boundary.
 Smoothing lowered precision for that class and lost 1.468 SoftCons points.
